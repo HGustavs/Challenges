@@ -21,13 +21,13 @@
                 return str;
             }
 
-            function makeHexagon(poly,col,opac)
+            function makeHexagon(poly,col,opac,stroke)
             {
                 var polyline="";
                 for(var coord of poly){
                     polyline+=coord.x+","+coord.y+" ";
                 }
-                return `<polygon points='${polyline}' fill='${col}' opacity='${opac}' />`;            
+                return `<polygon points='${polyline}' fill='${col}' opacity='${opac}' stroke='${stroke}' />`;            
             }
 
             function makeRGB(col,addr,addg,addb)
@@ -38,65 +38,113 @@
                 return "RGB("+R+","+G+","+B+")";
             }
 
-            function makeBestagon(xk,yk,col,opac,r1,r2,r3,ox,oy)
+            function makeBestagon(xk,yk,col,opac,r1,r2,ox,oy)
             {
                 // We compute lighter and darker colors
                 var outerpoly=[];
                 var innerpoly=[];
-                var borderpoly=[];
                 var offs=0.5*Math.PI;
                 for(var v=0;v<(2*Math.PI);v+=(Math.PI/3)){
                     innerpoly.push({x:Math.floor(xk+ox+(Math.sin(v+offs)*r1)),y:Math.floor(yk+oy+(Math.cos(v+offs)*r1))});
                     outerpoly.push({x:Math.floor(xk+(Math.sin(v+offs)*r2)),y:Math.floor(yk+(Math.cos(v+offs)*r2))});
-                    borderpoly.push({x:Math.floor(xk+(Math.sin(v+offs)*r3)),y:Math.floor(yk+(Math.cos(v+offs)*r3))});
                 }
 
                 var str="";
-                var col1=makeRGB(col,30,20,8);
-                var col2=makeRGB(col,20,10,5);
-                var col3=makeRGB(col,-20,-10,-5);
-                var col4=makeRGB(col,-35,-22,-10);
+                var la=readReg("lightA");
+                var lb=readReg("lightB");
+                var lc=readReg("lightC");
+                var ld=readReg("lightD");
 
-                var bcol="RGB(232,226,194)";
+                var col1=makeRGB(col,ld*readReg("ra"),ld*readReg("rg"),ld*readReg("rb"));
+                var col2=makeRGB(col,lc*readReg("ra"),lc*readReg("rg"),lc*readReg("rb"));
+                var col3=makeRGB(col,lb*readReg("ra"),lb*readReg("rg"),lb*readReg("rb"));
+                var col4=makeRGB(col,la*readReg("ra"),la*readReg("rg"),la*readReg("rb"));
 
-                str+=makeHexagon(innerpoly,col.rgb,opac);
-                str+=connectHexagon(innerpoly,outerpoly,col2,col3,col4,col3,col2,col1,1.0);
-                str+=connectHexagon(borderpoly,outerpoly,bcol,bcol,bcol,bcol,bcol,bcol,1.0);
+                var colarr=[col3,col2,col1,col2,col3,col4];
+
+                str+=makeHexagon(innerpoly,col.rgb,opac,"none");
+                str+=connectHexagon(innerpoly,outerpoly,colarr[(0+readReg("lightang"))%6],colarr[(1+readReg("lightang"))%6],colarr[(2+readReg("lightang"))%6],colarr[(3+readReg("lightang"))%6],colarr[(4+readReg("lightang"))%6],colarr[(5+readReg("lightang"))%6],1.0);
                 return str;
             }
 
-            var r1=42.0;
-            var r2=47.0;
-            var r3=50.5;
+            function makeCircle(cx,cy,r,col)
+            {
+            
+                return `<circle cx='${cx}' cy='${cy}' r='${r}' fill='none' stroke='${col}' />`;
+            }
+
+            // Make a point given a physical center
+            function makePoint(cx,cy,ang,rad)
+            {
+                return {x:cx+(Math.sin(ang)*rad),y:cy+(Math.cos(ang)*rad)};
+            }
+
+            // Connects adjacent hexagon using two hexagons for
+            function makeConnector(xk,yk,col,opac,r1,ox,oy,nox,noy)
+            {
+                    var PID=(Math.PI/6);
+                    var poly=[makePoint(xk,yk,PID*3,r1),makePoint(xk,yk,PID*1,r1),makePoint(xk,yk,PID*11,r1),makePoint(xk,yk,PID*9,r1),makePoint(xk-ox,yk+oy,PID*5,r1),makePoint(xk-ox,yk+oy,PID*3,r1),makePoint(xk,yk+(oy*2),PID*7,r1),makePoint(xk,yk+(oy*2),PID*5,r1),makePoint(xk+ox,yk+oy,PID*9,r1),makePoint(xk+ox,yk+oy,PID*7,r1)];
+                    return makeHexagon(poly,col,opac,col,"none")
+            }
 
             function generate()
             {
                 var str="";
 
+                // Generate Hexagons
                 var cx=400;
                 var cy=400;
-                for(var xk=0;xk<11;xk++){
+                for(var xk=0;xk<12;xk++){
                     for(var yk=0;yk<11;yk++){
                         var yo=0;
                         if((xk%2)==0) yo=44.6; 
                         var hx=xk*74.5;
                         var hy=(yk*86.5)+yo;
-                        var ox=(hx-cx)/parseFloat(Registry["offsDivider"].value);
-                        var oy=(hy-cy)/parseFloat(Registry["offsDivider"].value);                        
-                        str+=makeBestagon(hx,hy,hexcolors[yk][xk],1.0,parseFloat(Registry["r1"].value),parseFloat(Registry["r2"].value),parseFloat(Registry["r3"].value),ox*parseInt(Registry["offsDir"].value),oy*parseInt(Registry["offsDir"].value));                    
+                        var ox=(hx-cx)/readReg("offsDivider");
+                        var oy=(hy-cy)/readReg("offsDivider");                        
+                        str+=makeBestagon(hx,hy,hexcolors[yk][xk%11],1.0,readReg("r1"),readReg("r2"),ox*readReg("offsDir"),oy*readReg("offsDir"));                    
                     }
                 }
+
+                // Generate Two Connector hexagons for bottom and bottom right
+                for(var xk=0;xk<12;xk++){
+                    for(var yk=0;yk<11;yk++){
+                        var yo=0;
+                        if((xk%2)==0) yo=43.25; 
+                        var hx=xk*74.5;
+                        var hy=(yk*86.55)+yo;                       
+                        str+=makeConnector(hx,hy,"RGB(232,226,194)",1.0,readReg("r2")-1.0,74.5,43.25,xk,yk);                    
+                    }
+                }
+
                 document.getElementById("hulk").innerHTML=str;
             }
 
             // Registry
             var Registry={
-                "offsDivider":{min:"10","max":200,value:50,step:1.0},
-                "offsDir":{min:"-1","max":1,value:0,step:1.0},
-                "r1":{min:"1","max":60,value:42,step:0.25},
-                "r2":{min:"1","max":60,value:47,step:0.25},
-                "r3":{min:"1","max":60,value:50.5,step:0.25}
+                "offsDivider":{min:"10","max":200,value:50,step:1.0,type:"Float"},
+                "offsDir":{min:"-1","max":1,value:0,step:1.0,type:"Int"},
+                "r1":{min:"1","max":60,value:42,step:0.25,type:"Float"},
+                "r2":{min:"1","max":60,value:47,step:0.25,type:"Float"},
+                "ra":{min:"0","max":2,value:1,step:0.01,type:"Float"},
+                "rg":{min:"0","max":2,value:1,step:0.01,type:"Float"},
+                "rb":{min:"0","max":2,value:1,step:0.01,type:"Float"},
+                "lightang":{min:"0","max":5,value:0,step:1.0,type:"Int"},
+                "lightA":{min:"-50","max":50,value:-20,step:1.0,type:"Int"},
+                "lightB":{min:"-50","max":50,value:-10,step:1.0,type:"Int"},
+                "lightC":{min:"-50","max":50,value:10,step:1.0,type:"Int"},
+                "lightD":{min:"-50","max":50,value:20,step:1.0,type:"Int"},
             };
+
+            function readReg(key)
+            {
+                //console.log(key);
+                if(Registry[key].type=="Float"){
+                    return parseFloat(Registry[key].value);
+                }else if(Registry[key].type=="Int"){
+                    return parseInt(Registry[key].value);                
+                }
+            }
 
             // Updates local storage registry
             function synchInput(inpid)
@@ -112,11 +160,6 @@
                 Registry[id].value=document.getElementById(inpid).value;
 
                 // Rules! - if no rules this section can be removed
-                if(Registry["r2"].value>Registry["r3"].value){
-                    Registry["r3"].value=Registry["r2"].value;
-                    document.getElementById("r3Input").value=Registry["r2"].value;
-                    document.getElementById("r3Range").value=Registry["r2"].value;
-                }
                 if(Registry["r1"].value>Registry["r2"].value){
                     Registry["r2"].value=Registry["r1"].value;
                     document.getElementById("r2Input").value=Registry["r2"].value;
@@ -136,14 +179,16 @@
             // Update Inputs from storage registry
             function generateInputs()
             {
-                var str="";
+                var str="<table>";
                 for(key in Registry){
                     var inp=Registry[key];
-                    str+=`<div>
-                              <input type='range' id='${key+"Range"}' value='${inp.value}' min='${inp.min}' max='${inp.max}' step='${inp.step}' oninput='synchInput(event.target.id);'>
-                              <input type='number' id='${key+"Input"}' value='${inp.value}' min='${inp.min}' max='${inp.max}' step='${inp.step}' oninput='synchInput(event.target.id);'>
-                          </div>`;
+                    str+=`<tr>
+                              <td>${key}</td>
+                              <td><input type='range' id='${key+"Range"}' value='${inp.value}' min='${inp.min}' max='${inp.max}' step='${inp.step}' oninput='synchInput(event.target.id);'></td>
+                              <td><input type='number' id='${key+"Input"}' value='${inp.value}' min='${inp.min}' max='${inp.max}' step='${inp.step}' oninput='synchInput(event.target.id);'></td>
+                          </tr>`;
                 }
+                str+="</table>"
                 document.getElementById("sidebar").innerHTML=str;
             }
 
