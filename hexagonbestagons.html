@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hexagon Pattern Sampler</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 16px;
+      background: #14161a;
+      color: #e6e8ec;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    input[type="number"] {
+      width: 72px;
+      padding: 4px 6px;
+    }
+    canvas {
+      border: 1px solid #333842;
+      background: #000;
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <label>Y offset (px): <input id="yOffsetInput" type="number" value="0" step="1" /></label>
+    <label>Pitch scale: <input id="pitchScaleInput" type="number" value="1" step="0.01" /></label>
+    <label>Show labels: <input id="labelsInput" type="checkbox" checked /></label>
+    <button id="resampleBtn" type="button">Re-sample</button>
+    <span id="status">Loading hexagonpattern.jpg…</span>
+  </div>
+
+  <canvas id="hexCanvas"></canvas>
+
+  <script>
+    const IMAGE_PATH = "../hexagonpattern.jpg";
+    const CANVAS_WIDTH = 790;
+    const CANVAS_HEIGHT = 1000;
+    const HEX_COLS = 11;
+    const HEX_ROWS = 11;
+
+    // Pointy-top tessellation ratios
+    const COL_SPACING = CANVAS_WIDTH / (HEX_COLS - 1);
+    const BASE_ROW_SPACING = CANVAS_HEIGHT / (HEX_ROWS - 0.5);
+
+    const canvas = document.getElementById("hexCanvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const yOffsetInput = document.getElementById("yOffsetInput");
+    const pitchScaleInput = document.getElementById("pitchScaleInput");
+    const labelsInput = document.getElementById("labelsInput");
+    const resampleBtn = document.getElementById("resampleBtn");
+    const statusEl = document.getElementById("status");
+
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+
+    /**
+     * Computes pointy-top hexagon centers matching the staggered columns in
+     * hexagonpattern.jpg. Even columns sit higher; odd columns shift down by
+     * half a vertical pitch.
+     */
+    function getSamplePoints(yOffsetPx = 0, pitchScale = 1) {
+      const rowPitch = BASE_ROW_SPACING * pitchScale;
+      const points = [];
+
+      for (let row = 0; row < HEX_ROWS; row++) {
+        const rowPoints = [];
+        for (let col = 0; col < HEX_COLS; col++) {
+          const isOddCol = col % 2 === 1;
+          const staggerY = isOddCol ? rowPitch * 0.5 : 0;
+
+          const rawX = col * COL_SPACING;
+          const rawY = row * rowPitch + staggerY + yOffsetPx;
+
+          const x = Math.min(CANVAS_WIDTH - 1, Math.max(0, Math.round(rawX)));
+          const y = Math.min(CANVAS_HEIGHT - 1, Math.max(0, Math.round(rawY)));
+          rowPoints.push({ x, y });
+        }
+        points.push(rowPoints);
+      }
+
+      return points;
+    }
+
+    /**
+     * Reads RGB values from the canvas at each hexagon center into a 2D array:
+     * colorGrid[row][col] = { r, g, b, rgb }
+     */
+    function sampleColors(points) {
+      const imageData = ctx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT).data;
+      const colorGrid = [];
+
+      for (let row = 0; row < HEX_ROWS; row++) {
+        const rowColors = [];
+        for (let col = 0; col < HEX_COLS; col++) {
+          const { x, y } = points[row][col];
+          const idx = (y * CANVAS_WIDTH + x) * 4;
+          const r = imageData[idx];
+          const g = imageData[idx + 1];
+          const b = imageData[idx + 2];
+
+          rowColors.push({
+            r,
+            g,
+            b,
+            rgb: `rgb(${r}, ${g}, ${b})`,
+          });
+        }
+        colorGrid.push(rowColors);
+      }
+
+      return colorGrid;
+    }
+
+    function drawMarkers(points, colorGrid, showLabels) {
+      const arm = 5;
+      ctx.save();
+      ctx.font = "10px monospace";
+      ctx.textBaseline = "middle";
+
+      for (let row = 0; row < HEX_ROWS; row++) {
+        for (let col = 0; col < HEX_COLS; col++) {
+          const { x, y } = points[row][col];
+          const { r, g, b, rgb } = colorGrid[row][col];
+
+          const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          const ink = luminance > 140 ? "#000000" : "#ffffff";
+          const halo = luminance > 140 ? "rgba(255,255,255,0.78)" : "rgba(0,0,0,0.78)";
+
+          // Draw 'x' at hexagon center
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 1.75;
+          ctx.beginPath();
+          ctx.moveTo(x - arm, y - arm);
+          ctx.lineTo(x + arm, y + arm);
+          ctx.moveTo(x + arm, y - arm);
+          ctx.lineTo(x - arm, y + arm);
+          ctx.stroke();
+
+          if (showLabels) {
+            const labelX = x + arm + 3;
+            const metrics = ctx.measureText(rgb);
+            ctx.fillStyle = halo;
+            ctx.fillRect(labelX - 1, y - 6, metrics.width + 2, 12);
+
+            ctx.fillStyle = ink;
+            ctx.fillText(rgb, labelX, y);
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function runSampling() {
+      ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.drawImage(img, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      const yOffset = Number(yOffsetInput.value) || 0;
+      const pitchScale = Number(pitchScaleInput.value) || 1;
+      const points = getSamplePoints(yOffset, pitchScale);
+      const colorGrid = sampleColors(points);
+
+      drawMarkers(points, colorGrid, labelsInput.checked);
+
+      window.hexagonColorGrid = colorGrid;
+      console.log("Sampled 2D RGB grid:", colorGrid);
+      statusEl.textContent = `Sampled ${HEX_ROWS}×${HEX_COLS} pointy-top centers into window.hexagonColorGrid.`;
+    }
+
+    img.addEventListener("load", runSampling);
+    img.addEventListener("error", () => {
+      statusEl.textContent = `Failed to load ${IMAGE_PATH}. Serve this folder over HTTP.`;
+    });
+
+    resampleBtn.addEventListener("click", runSampling);
+    yOffsetInput.addEventListener("change", runSampling);
+    pitchScaleInput.addEventListener("change", runSampling);
+    labelsInput.addEventListener("change", runSampling);
+
+    img.src = IMAGE_PATH;
+  </script>
+</body>
+</html>

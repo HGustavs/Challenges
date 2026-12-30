@@ -109,3 +109,5 @@
 * Add functionality for highlighting the crosshair axis that corresponds to the axis selected in the mirror dropdown. Add an option to the mirror dropdown that contains a space character only. When the slot with the space character is selected no axis should be highlighted. The highlighted mirror axis should be drawn with a dashed line and not a solid line. 
 
 * Currently the selection of shapes in the shape mode does not seem to work. When a shape is clicked it is not highlighted as a selected shape. Furthermore, when some action is taken, for example a deletion or fill color change indicating that the set of selected shapes has not been updated. 
+
+* Currently the mirror axis crosshair is showing the wrong axis. The mirroring is working correctly, but the Z axis is highlighted when mirroring is working around the X axis. My suggestion is to swap the highlight axes so that the correct axis is highlighted.

@@ -1,0 +1,240 @@
+<html>
+    <head>
+        <script src="hexagonbestagons.js"></script>
+        <script>
+
+            function makeQuad(p1,p2,p3,p4,col,opac)
+            {
+                polyline=p1.x+","+p1.y+" "+p2.x+","+p2.y+" "+p3.x+","+p3.y+" "+p4.x+","+p4.y+" "+p1.x+","+p1.y;
+                return `<polygon points='${polyline}' fill='${col}' opacity='${opac}' />`;
+            }
+
+            function connectHexagon(innerpoly,outerpoly,c1,c2,c3,c4,c5,c6,opac)
+            {
+                var str="";
+                str+=makeQuad(innerpoly[0],innerpoly[1],outerpoly[1],outerpoly[0],c1,opac);
+                str+=makeQuad(innerpoly[1],innerpoly[2],outerpoly[2],outerpoly[1],c2,opac);
+                str+=makeQuad(innerpoly[2],innerpoly[3],outerpoly[3],outerpoly[2],c3,opac);
+                str+=makeQuad(innerpoly[3],innerpoly[4],outerpoly[4],outerpoly[3],c4,opac);
+                str+=makeQuad(innerpoly[4],innerpoly[5],outerpoly[5],outerpoly[4],c5,opac);
+                str+=makeQuad(innerpoly[5],innerpoly[6],outerpoly[6],outerpoly[5],c6,opac);
+                return str;
+            }
+
+            function makeHexagon(poly,col,opac)
+            {
+                var polyline="";
+                for(var coord of poly){
+                    polyline+=coord.x+","+coord.y+" ";
+                }
+                return `<polygon points='${polyline}' fill='${col}' opacity='${opac}' />`;            
+            }
+
+            function makeRGB(col,addr,addg,addb)
+            {
+                var R=Math.floor(Math.min(col.r+addr,255));
+                var G=Math.floor(Math.min(col.g+addg,255));
+                var B=Math.floor(Math.min(col.b+addb,255));
+                return "RGB("+R+","+G+","+B+")";
+            }
+
+            function makeBestagon(xk,yk,col,opac,r1,r2,r3,ox,oy)
+            {
+                // We compute lighter and darker colors
+                var outerpoly=[];
+                var innerpoly=[];
+                var borderpoly=[];
+                var offs=0.5*Math.PI;
+                for(var v=0;v<(2*Math.PI);v+=(Math.PI/3)){
+                    innerpoly.push({x:Math.floor(xk+ox+(Math.sin(v+offs)*r1)),y:Math.floor(yk+oy+(Math.cos(v+offs)*r1))});
+                    outerpoly.push({x:Math.floor(xk+(Math.sin(v+offs)*r2)),y:Math.floor(yk+(Math.cos(v+offs)*r2))});
+                    borderpoly.push({x:Math.floor(xk+(Math.sin(v+offs)*r3)),y:Math.floor(yk+(Math.cos(v+offs)*r3))});
+                }
+
+                var str="";
+                var col1=makeRGB(col,30,20,8);
+                var col2=makeRGB(col,20,10,5);
+                var col3=makeRGB(col,-20,-10,-5);
+                var col4=makeRGB(col,-35,-22,-10);
+
+                var bcol="RGB(232,226,194)";
+
+                str+=makeHexagon(innerpoly,col.rgb,opac);
+                str+=connectHexagon(innerpoly,outerpoly,col2,col3,col4,col3,col2,col1,1.0);
+                str+=connectHexagon(borderpoly,outerpoly,bcol,bcol,bcol,bcol,bcol,bcol,1.0);
+                return str;
+            }
+
+            var r1=42.0;
+            var r2=47.0;
+            var r3=50.5;
+
+            function generate()
+            {
+                var str="";
+
+                var cx=400;
+                var cy=400;
+                for(var xk=0;xk<11;xk++){
+                    for(var yk=0;yk<11;yk++){
+                        var yo=0;
+                        if((xk%2)==0) yo=44.6; 
+                        var hx=xk*74.5;
+                        var hy=(yk*86.5)+yo;
+                        var ox=(hx-cx)/parseFloat(Registry["offsDivider"].value);
+                        var oy=(hy-cy)/parseFloat(Registry["offsDivider"].value);                        
+                        str+=makeBestagon(hx,hy,hexcolors[yk][xk],1.0,parseFloat(Registry["r1"].value),parseFloat(Registry["r2"].value),parseFloat(Registry["r3"].value),ox*parseInt(Registry["offsDir"].value),oy*parseInt(Registry["offsDir"].value));                    
+                    }
+                }
+                document.getElementById("hulk").innerHTML=str;
+            }
+
+            // Registry
+            var Registry={
+                "offsDivider":{min:"10","max":200,value:50,step:1.0},
+                "offsDir":{min:"-1","max":1,value:0,step:1.0},
+                "r1":{min:"1","max":60,value:42,step:0.25},
+                "r2":{min:"1","max":60,value:47,step:0.25},
+                "r3":{min:"1","max":60,value:50.5,step:0.25}
+            };
+
+            // Updates local storage registry
+            function synchInput(inpid)
+            {
+                // Read ID
+                if(inpid.indexOf("Range")>0){
+                    var id=inpid.substring(0,inpid.indexOf("Range"));
+                }else{
+                    var id=inpid.substring(0,inpid.indexOf("Input"));                
+                }
+
+                // Update Registry
+                Registry[id].value=document.getElementById(inpid).value;
+
+                // Rules! - if no rules this section can be removed
+                if(Registry["r2"].value>Registry["r3"].value){
+                    Registry["r3"].value=Registry["r2"].value;
+                    document.getElementById("r3Input").value=Registry["r2"].value;
+                    document.getElementById("r3Range").value=Registry["r2"].value;
+                }
+                if(Registry["r1"].value>Registry["r2"].value){
+                    Registry["r2"].value=Registry["r1"].value;
+                    document.getElementById("r2Input").value=Registry["r2"].value;
+                    document.getElementById("r2Range").value=Registry["r2"].value;
+                }
+
+                // Currently either range or input - update from registry
+                if(inpid.indexOf("Range")>0){
+                    document.getElementById(id+"Input").value=Registry[id].value;
+                }else{
+                    document.getElementById(id+"Range").value=Registry[id].value;;
+                }
+
+                generate();
+            }
+
+            // Update Inputs from storage registry
+            function generateInputs()
+            {
+                var str="";
+                for(key in Registry){
+                    var inp=Registry[key];
+                    str+=`<div>
+                              <input type='range' id='${key+"Range"}' value='${inp.value}' min='${inp.min}' max='${inp.max}' step='${inp.step}' oninput='synchInput(event.target.id);'>
+                              <input type='number' id='${key+"Input"}' value='${inp.value}' min='${inp.min}' max='${inp.max}' step='${inp.step}' oninput='synchInput(event.target.id);'>
+                          </div>`;
+                }
+                document.getElementById("sidebar").innerHTML=str;
+            }
+
+        </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Document</title>
+  <style>
+      td {
+          border:1px solid black;
+          padding:3px;
+      }
+
+      table{
+          border-collapse:collapse;
+      }
+
+* {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      color: #EEE;
+      background-color:#34495e;
+      text-shadow: 1px 1px 1px black;
+      font-family: 'Arial Narrow';
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      grid-template-columns: 500px 1fr;
+      grid-template-areas:
+        "header header"
+        "sidebar main";
+    }
+
+    /* Top Menu / Header */
+    .header {
+      grid-area: header;
+      background-color: #502c3e;
+      padding: 1rem;
+      box-shadow: 0px 2px 3px RGBA(0,0,0,0.8);
+      z-index:1000;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      grid-area: sidebar;
+      background-color: #34495e;
+      padding: 1rem;
+    }
+
+    /* Main Content Area */
+    .main {
+      grid-area: main;
+      background-color: #34495e;
+      padding: 1rem;
+      overflow-y: auto; /* Enables scrolling inside main content if needed */
+    }
+
+  </style>        
+    </head>
+    <body onload="generateInputs();generate();">
+
+<header class="header">
+    Top Menu
+  </header>
+
+  <aside class="sidebar">
+    Sidebar
+    <div id='sidebar'>
+
+
+    </div>
+  </aside>
+
+  <main class="main">
+    Main Content Area
+    <div >
+        <svg viewbox='0 0 800 800' style='border:1px dotted red;' width='800' height='800' xmlns='http://www.w3.org/2000/svg'>
+                <defs>
+                    <linearGradient id="vg" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0%" stop-color="#ee4" />
+                        <stop offset="100%" stop-color="#094" />
+                    </linearGradient>
+                </defs>
+                <g id="hulk"></g>
+        </svg>
+    </div>
+  </main>
+
+    </body>
+</html>
