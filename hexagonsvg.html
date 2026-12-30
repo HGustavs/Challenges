@@ -96,8 +96,7 @@
                 var cy=400;
                 for(var xk=0;xk<12;xk++){
                     for(var yk=0;yk<11;yk++){
-                        var yo=0;
-                        if((xk%2)==0) yo=44.6; 
+                        ((xk%2)==0)?yo=0:yo=43.25;
                         var hx=xk*74.5;
                         var hy=(yk*86.5)+yo;
                         var ox=(hx-cx)/readReg("offsDivider");
@@ -109,8 +108,7 @@
                 // Generate Two Connector hexagons for bottom and bottom right
                 for(var xk=0;xk<12;xk++){
                     for(var yk=0;yk<11;yk++){
-                        var yo=0;
-                        if((xk%2)==0) yo=43.25; 
+                        ((xk%2)==0)?yo=0:yo=43.25;
                         var hx=xk*74.5;
                         var hy=(yk*86.55)+yo;                       
                         str+=makeConnector(hx,hy,"RGB(232,226,194)",1.0,readReg("r2")-1.0,74.5,43.25,xk,yk);                    
@@ -138,7 +136,6 @@
 
             function readReg(key)
             {
-                //console.log(key);
                 if(Registry[key].type=="Float"){
                     return parseFloat(Registry[key].value);
                 }else if(Registry[key].type=="Int"){
@@ -173,12 +170,20 @@
                     document.getElementById(id+"Range").value=Registry[id].value;;
                 }
 
+                localStorage.setItem("RegistryData",JSON.stringify(Registry));
+
                 generate();
             }
 
             // Update Inputs from storage registry
             function generateInputs()
             {
+                // Load registry from local storage
+                var regdata=localStorage.getItem("RegistryData");
+                if(regdata!="null"&&regdata!=""){
+                    Registry=JSON.parse(regdata);
+                }
+                
                 var str="<table>";
                 for(key in Registry){
                     var inp=Registry[key];
@@ -188,8 +193,14 @@
                               <td><input type='number' id='${key+"Input"}' value='${inp.value}' min='${inp.min}' max='${inp.max}' step='${inp.step}' oninput='synchInput(event.target.id);'></td>
                           </tr>`;
                 }
+                str+="<tr><td colspan='3'><button onclick='clearRegistry();'>Clear Registry</button></td></tr>";
                 str+="</table>"
                 document.getElementById("sidebar").innerHTML=str;
+            }
+
+            function clearRegistry()
+            {
+                localStorage.setItem("RegistryData","");
             }
 
         </script>
